@@ -46,9 +46,9 @@ def prompt(name: str) -> str:
 
 
 def record(meta_path: Path, stage: str, name: str, entry: dict) -> None:
-    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
     meta.setdefault(stage, {})[name] = entry
-    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2))
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def run_stage(stage: str, jobs: list[tuple[dict, str, Path]], system: str,

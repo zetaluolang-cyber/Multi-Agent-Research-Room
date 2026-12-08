@@ -12,7 +12,7 @@ SERVE = {"x-forwarded-for": "100.64.0.7", "x-forwarded-proto": "https", "x-forwa
 def client(tmp_path, monkeypatch):
     def make(allowed: str):
         cfg = tmp_path / "room.toml"
-        cfg.write_text(f'[[member]]\nname = "a"\nkind = "mock"\n[remote]\nallowed_users = {allowed}\n')
+        cfg.write_text(f'[[member]]\nname = "a"\nkind = "mock"\n[remote]\nallowed_users = {allowed}\n', encoding="utf-8")
         monkeypatch.setenv("ROOM_CONFIG", str(cfg))
         monkeypatch.setenv("ROOM_DATA", str(tmp_path / "data"))
         import room.server
