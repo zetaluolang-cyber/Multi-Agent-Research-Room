@@ -21,7 +21,7 @@ name = "chatgpt"
 display = "C老师"
 aliases = ["ChatGPT", "GPT"]
 kind = "cli"
-command = "codex exec -"
+command = "codex exec --skip-git-repo-check -"
 color = "#10a37f"
 
 [[member]]

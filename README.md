@@ -23,7 +23,7 @@ python -m room --config room.demo.toml --data data-demo
 
 接真实模型时编辑 `room.toml`，然后 `python -m room`。两条路线可以混用：
 
-- **订阅套餐**：`kind = "cli"`，调用本机已登录的 `claude -p`、`codex exec -`、`gemini -p ''`。
+- **订阅套餐**：`kind = "cli"`，调用本机已登录的 `claude -p`、`codex exec --skip-git-repo-check -`、`gemini -p ''`。
 - **API**：`kind = "anthropic" | "openai" | "gemini"`，密钥从环境变量读取（`ANTHROPIC_API_KEY`、`OPENAI_API_KEY`、`GEMINI_API_KEY`）。DeepSeek 等兼容接口用 `kind = "openai"` 加 `base_url`。
 
 密钥不写进配置文件，不进日志，也不进群聊记录。

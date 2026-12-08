@@ -42,7 +42,7 @@ model = ""                 # 填 Gemini 模型 ID；密钥读 GEMINI_API_KEY
 # [[reviewer]]
 # name = "gpt"
 # kind = "cli"
-# command = "codex exec -"
+# command = "codex exec --skip-git-repo-check -"
 #
 # [[reviewer]]
 # name = "gemini"
