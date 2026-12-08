@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -158,6 +159,8 @@ def call_cli(cfg: dict, system: str, user: str, on_delta: Delta) -> Result:
     so the process runs in an empty directory unless cfg["cwd"] says otherwise.
     """
     argv = shlex.split(cfg["command"])
+    # On Windows, npm-installed CLIs are .cmd shims that Popen only finds by full path.
+    argv[0] = shutil.which(argv[0]) or argv[0]
     cwd = cfg.get("cwd") or tempfile.mkdtemp(prefix="room-cli-")
     try:
         p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
