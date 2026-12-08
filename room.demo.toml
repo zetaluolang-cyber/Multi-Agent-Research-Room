@@ -1,0 +1,38 @@
+# 演示配置：三个离线的模拟成员，不花钱，用来熟悉界面和调度规则。
+# python -m room --config room.demo.toml --data data-demo
+
+[room]
+summarizer = "claude"
+max_turns = 12
+max_tokens = 200000
+
+[[member]]
+name = "chatgpt"
+display = "C老师"
+aliases = ["ChatGPT", "GPT"]
+kind = "mock"
+mention = "claude"
+delay = 0.03
+color = "#10a37f"
+
+[[member]]
+name = "claude"
+display = "Claude"
+kind = "mock"
+mention = "gemini"
+delay = 0.03
+color = "#d97757"
+
+[[member]]
+name = "gemini"
+display = "哈基米"
+aliases = ["Gemini"]
+kind = "mock"
+delay = 0.03
+color = "#4285f4"
+
+# ---- 远程访问（Tailscale）----
+# 服务始终只监听本机。远程访问通过 `tailscale serve` 转发，见 README。
+# 只有这里列出的 Tailscale 登录名可以从其他设备访问；留空则只有本机能用。
+[remote]
+allowed_users = []             # 例如 ["you@example.com"]

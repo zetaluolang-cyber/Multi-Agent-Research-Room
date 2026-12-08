@@ -1,0 +1,58 @@
+# 群聊成员配置。密钥只从环境变量读取，不要写进这个文件。
+# kind: anthropic | openai | gemini | cli | mock
+# 启动：python -m room    然后打开 http://127.0.0.1:8765
+
+[room]
+summarizer = "claude"          # 由谁写讨论纪要（只归纳，不裁决）
+max_turns = 12                 # 每次任务最多多少次模型发言
+max_tokens = 200000            # 每次任务的 Token 上限（输入+输出）
+context_files = ["PROTOCOL.md", "DECISIONS.md", "OPEN_QUESTIONS.md"]   # 每轮发给模型的项目资料
+
+# ---- 订阅套餐路线：各家命令行工具，在本机登录后使用 ----
+[[member]]
+name = "claude"
+display = "Claude"
+kind = "cli"
+command = "claude -p"
+color = "#d97757"
+
+[[member]]
+name = "chatgpt"
+display = "C老师"
+aliases = ["ChatGPT", "GPT"]
+kind = "cli"
+command = "codex exec -"
+color = "#10a37f"
+
+[[member]]
+name = "gemini"
+display = "哈基米"
+aliases = ["Gemini"]
+kind = "cli"
+command = "gemini -p ''"
+color = "#4285f4"
+
+# ---- API 路线示例：把上面同名成员注释掉再启用 ----
+# [[member]]
+# name = "claude"
+# display = "Claude"
+# kind = "anthropic"
+# model = "claude-opus-5-5"
+# effort = "high"
+# price_in = 4.0               # 美元/百万 Token，用于估算费用；不填则费用显示为未知
+# price_out = 20.0
+#
+# [[member]]
+# name = "deepseek"
+# display = "DeepSeek"
+# kind = "openai"
+# api = "chat"
+# model = "..."
+# base_url = "https://api.deepseek.com"
+# api_key_env = "DEEPSEEK_API_KEY"
+
+# ---- 远程访问（Tailscale）----
+# 服务始终只监听本机。远程访问通过 `tailscale serve` 转发，见 README。
+# 只有这里列出的 Tailscale 登录名可以从其他设备访问；留空则只有本机能用。
+[remote]
+allowed_users = []             # 例如 ["you@example.com"]

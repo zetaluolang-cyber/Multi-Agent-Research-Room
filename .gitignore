@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+.env
+data/
+data-demo/
+.pytest_cache/
+shenren-lab.zip

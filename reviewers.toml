@@ -1,0 +1,50 @@
+# 评审者配置。密钥只从环境变量读取，不要写进这个文件。
+# kind: anthropic | openai | gemini | cli | mock
+# model 留空的条目会被跳过，填好模型 ID 后才参与评审。
+
+[synthesis]
+reviewer = "claude"        # 由谁生成共识/分歧表（只做归纳，不做裁决）
+
+[[reviewer]]
+name = "claude"
+kind = "anthropic"
+model = "claude-opus-5-5"
+effort = "high"            # low | medium | high | xhigh | max
+
+[[reviewer]]
+name = "gpt"
+kind = "openai"
+model = ""                 # 填 OpenAI 模型 ID；密钥读 OPENAI_API_KEY
+
+[[reviewer]]
+name = "gemini"
+kind = "gemini"
+model = ""                 # 填 Gemini 模型 ID；密钥读 GEMINI_API_KEY
+
+# DeepSeek 等 OpenAI 兼容接口可以这样加：
+# [[reviewer]]
+# name = "deepseek"
+# kind = "openai"
+# model = "..."
+# base_url = "https://api.deepseek.com"
+# api_key_env = "DEEPSEEK_API_KEY"
+# api = "chat"             # 兼容接口通常只支持 chat.completions
+
+# ---- 订阅套餐路线：不用 API 密钥，改用各家的命令行工具 ----
+# 前提：在你自己的电脑上装好并登录这些工具。提示词从标准输入传入。
+# 用这一组时，把上面三个 API 评审者注释掉（名字不能重复）。
+#
+# [[reviewer]]
+# name = "claude"
+# kind = "cli"
+# command = "claude -p"
+#
+# [[reviewer]]
+# name = "gpt"
+# kind = "cli"
+# command = "codex exec -"
+#
+# [[reviewer]]
+# name = "gemini"
+# kind = "cli"
+# command = "gemini -p ''"

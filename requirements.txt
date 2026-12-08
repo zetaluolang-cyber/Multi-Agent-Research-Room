@@ -1,0 +1,6 @@
+anthropic
+openai
+google-genai
+fastapi
+uvicorn
+pytest
