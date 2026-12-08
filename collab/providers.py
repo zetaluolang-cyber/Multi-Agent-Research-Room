@@ -164,7 +164,8 @@ def call_cli(cfg: dict, system: str, user: str, on_delta: Delta) -> Result:
     cwd = cfg.get("cwd") or tempfile.mkdtemp(prefix="room-cli-")
     try:
         p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, text=True, cwd=cwd)
+                             stderr=subprocess.PIPE, text=True, cwd=cwd,
+                             encoding="utf-8", errors="replace")  # not the Windows code page
     except FileNotFoundError as e:
         raise ReviewError(f"找不到命令 {argv[0]}，请先安装并登录") from e
 
