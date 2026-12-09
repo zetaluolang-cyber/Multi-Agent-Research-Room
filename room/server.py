@@ -83,7 +83,8 @@ def index():
 def state(request: Request):
     return {"viewer": viewer(request), "members": [room.public_member(m) for m in room.members.values()],
             "sessions": room.store.sessions(), "projects": room.workspace.projects(),
-            "defaults": {k: room.cfg["room"][k] for k in ("max_turns", "max_tokens")}}
+            "defaults": {k: room.cfg["room"][k] for k in ("max_turns", "max_tokens")},
+            "language": room.cfg["room"]["language"]}
 
 
 @app.post("/api/sessions")

@@ -51,7 +51,7 @@ header .title small { color: var(--muted); font-weight: 400; margin-left: 8px; }
 .pill.paused { color: var(--warn); border-color: var(--warn); }
 
 #log { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-.empty { margin: auto; color: var(--muted); text-align: center; max-width: 380px; }
+.empty { white-space: pre-line; margin: auto; color: var(--muted); text-align: center; max-width: 380px; }
 .msg { display: flex; gap: 10px; max-width: 860px; }
 .msg.human { align-self: flex-end; flex-direction: row-reverse; }
 .avatar { width: 32px; height: 32px; border-radius: 9px; flex: none; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
@@ -129,66 +129,120 @@ dialog .md { padding: 14px 18px; max-height: 70vh; overflow-y: auto; }
 <body>
 <aside class="left">
   <div class="brand">S.H.E.N.R.E.N. Lab<small>Multi-Agent Research Room</small></div>
-  <h2>群聊</h2>
+  <h2 data-t="sessions">群聊</h2>
   <div id="sessions"></div>
   <form class="newform" id="newform">
-    <input id="newtitle" placeholder="新群聊的议题" aria-label="新群聊的议题" required>
-    <input id="newproject" placeholder="项目名，如 my-project" aria-label="项目名" list="projects" required pattern="[A-Za-z0-9_\-]+">
+    <input id="newtitle" data-tp="newTitle" data-ta="newTitle" required>
+    <input id="newproject" data-tp="newProject" data-ta="project" list="projects" required pattern="[A-Za-z0-9_\-]+">
     <datalist id="projects"></datalist>
-    <button class="primary">新建群聊</button>
+    <button class="primary" data-t="create">新建群聊</button>
   </form>
-  <h2>成员</h2>
+  <h2 data-t="members">成员</h2>
   <div id="members"></div>
-  <div class="hint">勾选决定谁参与当前群聊。点名字插入 @。</div>
+  <div class="hint" data-t="membersHint"></div>
   <div id="viewer-id"></div>
 </aside>
 
 <main>
   <header>
-    <button class="drawer-btn" id="open-left" aria-label="群聊和成员">☰</button>
-    <div class="title" id="title">选择或新建一个群聊</div>
-    <span class="pill" id="state">空闲</span>
-    <button id="pause" disabled>暂停</button>
-    <button id="stop" class="danger" disabled>停止</button>
-    <button class="drawer-btn" id="open-right" aria-label="任务面板">面板</button>
+    <button class="drawer-btn" id="open-left" data-ta="openLeft">☰</button>
+    <div class="title" id="title" data-t="pick"></div>
+    <span class="pill" id="state"></span>
+    <button id="pause" disabled></button>
+    <button id="stop" class="danger" disabled data-t="stop"></button>
+    <button class="drawer-btn" id="open-right" data-ta="panelAria" data-t="panel"></button>
   </header>
-  <div id="log"><div class="empty">左侧新建一个群聊，然后在下方向 AI 成员提问。<br>三种模式的区别见输入框上方的按钮。</div></div>
+  <div id="log"><div class="empty" data-t="welcome"></div></div>
   <div class="composer">
     <div class="modes" id="modes">
-      <button data-mode="chat" class="on" title="被 @ 的成员回复；不 @ 则所有人各回复一次">普通群聊</button>
-      <button data-mode="review" title="先盲审（互相不可见），再公开交叉讨论，最后出纪要">独立审查</button>
-      <button data-mode="discuss" title="成员轮流发言直到都表示结束或达到上限，最后出纪要">自主讨论</button>
-      <label>发言上限 <input id="maxturns" type="number" min="1" max="60"></label>
+      <button data-mode="chat" class="on" data-tt="chatTip" data-t="chat"></button>
+      <button data-mode="review" data-tt="reviewTip" data-t="review"></button>
+      <button data-mode="discuss" data-tt="discussTip" data-t="discuss"></button>
+      <label><span data-t="maxTurns"></span> <input id="maxturns" type="number" min="1" max="60"></label>
     </div>
     <div class="row">
-      <textarea id="input" placeholder="输入消息，@成员 指定回复者。Enter 发送，Shift+Enter 换行。" aria-label="消息" disabled></textarea>
-      <button id="send" class="primary" disabled>发送</button>
+      <textarea id="input" data-tp="inputPh" data-ta="message" disabled></textarea>
+      <button id="send" class="primary" disabled></button>
     </div>
     <div class="hint" id="hint"></div>
   </div>
 </main>
 
 <aside class="right">
-  <h2 style="margin-top:0">当前任务</h2>
+  <h2 style="margin-top:0" data-t="job"></h2>
   <dl class="stat" id="stat"></dl>
-  <h2>待 PI 批准的修改</h2>
+  <h2 data-t="pending"></h2>
   <div id="proposals"></div>
-  <h2>最新纪要（未经批准）</h2>
+  <h2 data-t="latestMinutes"></h2>
   <div id="minutes"></div>
-  <h2>共享研究资料</h2>
+  <h2 data-t="files"></h2>
   <div id="files"></div>
 </aside>
 
-<dialog id="viewer"><header><div class="title" id="viewertitle"></div><button id="viewerclose">关闭</button></header><div class="md" id="viewerbody"></div></dialog>
+<dialog id="viewer"><header><div class="title" id="viewertitle"></div><button id="viewerclose" data-t="close"></button></header><div class="md" id="viewerbody"></div></dialog>
 
 <script>
 const $ = id => document.getElementById(id);
 const S = { members: [], sessions: [], sid: null, session: null, events: [], status: null, mode: "chat", es: null, turns: {} };
-const HINTS = {
-  chat: "普通群聊：被 @ 的成员回复；不 @ 则启用的成员各回复一次。模型之间的 @ 会被跟进，直到达到上限。",
-  review: "独立审查：把材料贴在消息里。第一阶段各成员互相不可见，第二阶段公开后交叉讨论，最后生成纪要。",
-  discuss: "自主讨论：成员轮流发言，全部表示结束或达到上限后生成纪要。讨论中你可以随时插话。",
+const I18N = {
+  zh: {
+    sessions: "群聊", newTitle: "新群聊的议题", newProject: "项目名，如 my-project", project: "项目名", create: "新建群聊",
+    members: "成员", membersHint: "勾选决定谁参与当前群聊。点名字插入 @。", openLeft: "群聊和成员", pick: "选择或新建一个群聊",
+    stop: "停止", panel: "面板", panelAria: "任务面板",
+    welcome: "左侧新建一个群聊，然后在下方向 AI 成员提问。\n三种模式的区别见输入框上方的按钮。",
+    chat: "普通群聊", review: "独立审查", discuss: "自主讨论",
+    chatTip: "被 @ 的成员回复；不 @ 则所有人各回复一次", reviewTip: "先盲审（互相不可见），再公开交叉讨论，最后出纪要",
+    discussTip: "成员轮流发言直到都表示结束或达到上限，最后出纪要",
+    maxTurns: "发言上限", inputPh: "输入消息，@成员 指定回复者。Enter 发送，Shift+Enter 换行。", message: "消息",
+    job: "当前任务", pending: "待 PI 批准的修改", latestMinutes: "最新纪要（未经批准）", files: "共享研究资料", close: "关闭",
+    chatHint: "普通群聊：被 @ 的成员回复；不 @ 则启用的成员各回复一次。模型之间的 @ 会被跟进，直到达到上限。",
+    reviewHint: "独立审查：把材料贴在消息里。第一阶段各成员互相不可见，第二阶段公开后交叉讨论，最后生成纪要。",
+    discussHint: "自主讨论：成员轮流发言，全部表示结束或达到上限后生成纪要。讨论中你可以随时插话。",
+    tagBlind: "盲审", tagMinutes: "纪要 · 未经批准", tagCross: "交叉讨论", tagDone: "表示可以结束", typing: "正在输入",
+    passed: "{who}：没有补充", proposed: "{who} 提议修改 {file}（见右侧，等待 PI 批准）",
+    noMessages: "还没有消息。选一个模式，向成员提问。",
+    mode: "模式", jobTurns: "本次发言", jobTokens: "本次 Token", allTurns: "群聊累计发言", allTokens: "群聊累计 Token", allCost: "群聊累计费用", unknown: "未知",
+    idle: "空闲", running: "讨论中", paused: "已暂停", pause: "暂停", resume: "恢复", send: "发送", interject: "插话",
+    noPending: "没有待批准的修改。", appendTo: "追加到", approve: "批准", reject: "否决",
+    noMinutes: "还没有纪要。独立审查和自主讨论结束后会生成。", noSessions: "还没有群聊。", enable: "启用 {who}",
+    noFiles: "打开群聊后显示该项目的资料。", sendFailed: "发送失败：", actionFailed: "操作失败：", createFailed: "新建失败：",
+    local: "本机访问", remote: "远程访问：",
+  },
+  ja: {
+    sessions: "ルーム", newTitle: "新しいルームの議題", newProject: "プロジェクト名（例：my-project）", project: "プロジェクト名", create: "ルームを作成",
+    members: "メンバー", membersHint: "チェックで参加メンバーを切り替え。名前をクリックすると @ を挿入します。", openLeft: "ルームとメンバー", pick: "ルームを選択または作成してください",
+    stop: "停止", panel: "パネル", panelAria: "タスクパネル",
+    welcome: "左でルームを作成し、下の入力欄から AI メンバーに質問してください。\n3つのモードの違いは入力欄の上のボタンをご覧ください。",
+    chat: "通常チャット", review: "独立レビュー", discuss: "自律討論",
+    chatTip: "@ されたメンバーが返信。@ なしの場合は全員が1回ずつ返信", reviewTip: "まずブラインドレビュー（互いに非公開）、次に公開して相互討論、最後に議事録",
+    discussTip: "全員が終了を表明するか上限に達するまで順番に発言し、最後に議事録",
+    maxTurns: "発言上限", inputPh: "メッセージを入力。@メンバー で返信者を指定。Enter で送信、Shift+Enter で改行。", message: "メッセージ",
+    job: "現在のタスク", pending: "PI 承認待ちの修正", latestMinutes: "最新の議事録（未承認）", files: "共有研究資料", close: "閉じる",
+    chatHint: "通常チャット：@ されたメンバーが返信します。@ がなければ参加中の全員が1回ずつ返信します。モデル同士の @ は上限に達するまで引き継がれます。",
+    reviewHint: "独立レビュー：資料をメッセージに貼り付けてください。第1段階は互いに非公開、第2段階で公開して相互討論し、最後に議事録を作成します。",
+    discussHint: "自律討論：メンバーが順番に発言し、全員が終了を表明するか上限に達すると議事録を作成します。途中でいつでも割り込めます。",
+    tagBlind: "ブラインド", tagMinutes: "議事録 · 未承認", tagCross: "相互討論", tagDone: "終了可", typing: "入力中",
+    passed: "{who}：補足なし", proposed: "{who} が {file} の修正を提案（右側で PI の承認待ち）",
+    noMessages: "まだメッセージがありません。モードを選んでメンバーに質問してください。",
+    mode: "モード", jobTurns: "今回の発言数", jobTokens: "今回のトークン", allTurns: "累計発言数", allTokens: "累計トークン", allCost: "累計コスト", unknown: "不明",
+    idle: "待機中", running: "討論中", paused: "一時停止中", pause: "一時停止", resume: "再開", send: "送信", interject: "割り込む",
+    noPending: "承認待ちの修正はありません。", appendTo: "追記先：", approve: "承認", reject: "却下",
+    noMinutes: "まだ議事録がありません。独立レビューまたは自律討論の終了後に作成されます。", noSessions: "まだルームがありません。", enable: "{who} を有効にする",
+    noFiles: "ルームを開くとプロジェクトの資料が表示されます。", sendFailed: "送信に失敗しました：", actionFailed: "操作に失敗しました：", createFailed: "作成に失敗しました：",
+    local: "ローカルアクセス", remote: "リモートアクセス：",
+  },
 };
+// ?lang=ja overrides the server's [room] language for this browser tab.
+let LANG = new URLSearchParams(location.search).get("lang");
+const t = (k, v = {}) => (I18N[LANG]?.[k] ?? I18N.zh[k]).replace(/\{(\w+)\}/g, (_, n) => v[n]);
+function applyLang() {
+  document.documentElement.lang = LANG === "ja" ? "ja" : "zh-CN";
+  for (const e of document.querySelectorAll("[data-t]")) e.textContent = t(e.dataset.t);
+  for (const e of document.querySelectorAll("[data-tp]")) e.placeholder = t(e.dataset.tp);
+  for (const e of document.querySelectorAll("[data-tt]")) e.title = t(e.dataset.tt);
+  for (const e of document.querySelectorAll("[data-ta]")) e.setAttribute("aria-label", t(e.dataset.ta));
+  $("hint").textContent = t(S.mode + "Hint");
+}
 
 async function api(path, opts = {}) {
   const r = await fetch(path, opts.body ? { method: opts.method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(opts.body) } : opts);
@@ -205,7 +259,7 @@ function inline(s) {
   return esc(s)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/(^|[\s（(，。：])@([A-Za-z0-9_\-一-鿿]{1,20})/g, '$1<span class="mention">@$2</span>');
+    .replace(/(^|[\s（(，。：、])@([A-Za-z0-9_\-一-鿿]{1,20})/g, '$1<span class="mention">@$2</span>');
 }
 function md(src) {
   const out = []; const lines = src.split("\n"); let i = 0, para = [];
@@ -251,14 +305,14 @@ function bubble(name, kind, tags, html) {
   m.append(avatar(name), b); return m;
 }
 function eventNode(ev) {
-  const t = ev.event_type, md_ = ev.metadata || {};
-  if (["message", "review_submitted", "minutes"].includes(t)) {
+  const ty = ev.event_type, md_ = ev.metadata || {};
+  if (["message", "review_submitted", "minutes"].includes(ty)) {
     const tags = [];
-    if (t === "review_submitted") tags.push("盲审");
-    if (t === "minutes") tags.push("纪要 · 未经批准");
-    if (md_.phase === "cross") tags.push("交叉讨论");
-    if (md_.done) tags.push("表示可以结束");
-    const n = bubble(ev.sender, ev.sender_kind === "human" ? "human" : t === "minutes" ? "minutes" : "model", tags, md(ev.content));
+    if (ty === "review_submitted") tags.push(t("tagBlind"));
+    if (ty === "minutes") tags.push(t("tagMinutes"));
+    if (md_.phase === "cross") tags.push(t("tagCross"));
+    if (md_.done) tags.push(t("tagDone"));
+    const n = bubble(ev.sender, ev.sender_kind === "human" ? "human" : ty === "minutes" ? "minutes" : "model", tags, md(ev.content));
     if (ev.sender_kind === "model") {
       const info = document.createElement("span");
       info.textContent = `${md_.model || ""} · ${md_.estimated ? "≈" : ""}${(md_.input_tokens + md_.output_tokens).toLocaleString()} tok`;
@@ -267,9 +321,9 @@ function eventNode(ev) {
     return n;
   }
   const s = document.createElement("div"); s.className = "sys";
-  if (t === "pass") s.textContent = `${display(ev.sender)}：没有补充`;
-  else if (t === "revision_proposed") s.textContent = `${display(ev.sender)} 提议修改 ${md_.file}（见右侧，等待 PI 批准）`;
-  else { s.textContent = ev.content; if (["budget_exceeded", "member_failed", "error", "loop_guard", "revision_rejected", "discussion_stopped"].includes(t)) s.classList.add("warn"); }
+  if (ty === "pass") s.textContent = t("passed", { who: display(ev.sender) });
+  else if (ty === "revision_proposed") s.textContent = t("proposed", { who: display(ev.sender), file: md_.file });
+  else { s.textContent = ev.content; if (["budget_exceeded", "member_failed", "error", "loop_guard", "revision_rejected", "discussion_stopped"].includes(ty)) s.classList.add("warn"); }
   return s;
 }
 function atBottom() { const l = $("log"); return l.scrollHeight - l.scrollTop - l.clientHeight < 80; }
@@ -277,44 +331,43 @@ function append(node) { const stick = atBottom(); $("log").append(node); if (sti
 
 function renderLog() {
   $("log").innerHTML = ""; S.turns = {};
-  if (!S.events.length) $("log").innerHTML = '<div class="empty">还没有消息。选一个模式，向成员提问。</div>';
+  if (!S.events.length) $("log").innerHTML = `<div class="empty">${t("noMessages")}</div>`;
   for (const ev of S.events) $("log").append(eventNode(ev));
   $("log").scrollTop = $("log").scrollHeight;
 }
 function renderSide() {
   const st = S.status, j = st?.job, u = st?.usage || { turns: 0, tokens: 0 };
-  const modeName = { chat: "普通群聊", review: "独立审查", discuss: "自主讨论" };
-  $("stat").innerHTML = [
-    ["模式", j ? modeName[j.mode] : "—"],
-    ["本次发言", j ? `${j.turns} / ${j.max_turns}` : "—"],
-    ["本次 Token", j ? `${j.tokens.toLocaleString()} / ${j.max_tokens.toLocaleString()}` : "—"],
-    ["群聊累计发言", u.turns],
-    ["群聊累计 Token", (u.estimated ? "≈" : "") + u.tokens.toLocaleString()],
-    ["群聊累计费用", u.cost_usd ? "$" + u.cost_usd : "未知"],
+    $("stat").innerHTML = [
+    [t("mode"), j ? t(j.mode) : "—"],
+    [t("jobTurns"), j ? `${j.turns} / ${j.max_turns}` : "—"],
+    [t("jobTokens"), j ? `${j.tokens.toLocaleString()} / ${j.max_tokens.toLocaleString()}` : "—"],
+    [t("allTurns"), u.turns],
+    [t("allTokens"), (u.estimated ? "≈" : "") + u.tokens.toLocaleString()],
+    [t("allCost"), u.cost_usd ? "$" + u.cost_usd : t("unknown")],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
 
   const state = st?.state || "idle";
-  $("state").textContent = { idle: "空闲", running: "讨论中", paused: "已暂停" }[state];
+  $("state").textContent = t(state);
   $("state").className = "pill " + state;
   $("pause").disabled = $("stop").disabled = state === "idle";
-  $("pause").textContent = state === "paused" ? "恢复" : "暂停";
-  $("send").textContent = state === "idle" ? "发送" : "插话";
+  $("pause").textContent = t(state === "paused" ? "resume" : "pause");
+  $("send").textContent = t(state === "idle" ? "send" : "interject");
 
   const pending = S.events.filter(e => e.event_type === "revision_proposed" && e.metadata.status === "pending");
-  $("proposals").innerHTML = pending.length ? "" : '<div class="none">没有待批准的修改。</div>';
+  $("proposals").innerHTML = pending.length ? "" : `<div class="none">${t("noPending")}</div>`;
   for (const p of pending) {
     const c = document.createElement("div"); c.className = "card";
-    c.innerHTML = `<div class="who">${esc(display(p.sender))} → 追加到 <strong>${esc(p.metadata.file)}</strong></div><pre></pre><div class="actions"><button class="primary">批准</button><button>否决</button></div>`;
+    c.innerHTML = `<div class="who">${esc(display(p.sender))} → ${t("appendTo")} <strong>${esc(p.metadata.file)}</strong></div><pre></pre><div class="actions"><button class="primary">${t("approve")}</button><button>${t("reject")}</button></div>`;
     c.querySelector("pre").textContent = p.content;
     const [yes, no] = c.querySelectorAll("button");
     yes.onclick = () => decide(p.event_id, true); no.onclick = () => decide(p.event_id, false);
     $("proposals").append(c);
   }
   const mins = S.events.filter(e => e.event_type === "minutes").pop();
-  $("minutes").innerHTML = mins ? `<div class="card md">${md(mins.content)}</div>` : '<div class="none">还没有纪要。独立审查和自主讨论结束后会生成。</div>';
+  $("minutes").innerHTML = mins ? `<div class="card md">${md(mins.content)}</div>` : `<div class="none">${t("noMinutes")}</div>`;
 }
 function renderLeft() {
-  $("sessions").innerHTML = S.sessions.length ? "" : '<div class="none">还没有群聊。</div>';
+  $("sessions").innerHTML = S.sessions.length ? "" : `<div class="none">${t("noSessions")}</div>`;
   for (const s of S.sessions) {
     const d = document.createElement("div"); d.className = "session" + (s.id === S.sid ? " on" : "");
     d.innerHTML = `${esc(s.title)}<small>${esc(s.project)}</small>`; d.onclick = () => { left.classList.remove("open"); openSession(s.id); };
@@ -324,7 +377,7 @@ function renderLeft() {
   for (const m of S.members) {
     const row = document.createElement("label"); row.className = "member";
     const on = S.session ? S.session.members.includes(m.name) : true;
-    row.innerHTML = `<input type="checkbox" ${on ? "checked" : ""} ${S.session ? "" : "disabled"} aria-label="启用 ${esc(m.display)}"><span class="dot" style="background:${esc(m.color || "#6b7280")}"></span><span class="name">${esc(m.display)} <small>@${esc(m.name)} · ${esc(m.model || m.kind)}</small></span>`;
+    row.innerHTML = `<input type="checkbox" ${on ? "checked" : ""} ${S.session ? "" : "disabled"} aria-label="${esc(t("enable", { who: m.display }))}"><span class="dot" style="background:${esc(m.color || "#6b7280")}"></span><span class="name">${esc(m.display)} <small>@${esc(m.name)} · ${esc(m.model || m.kind)}</small></span>`;
     row.querySelector("input").onchange = async e => {
       const set = new Set(S.session.members); e.target.checked ? set.add(m.name) : set.delete(m.name);
       S.session = await api(`/api/sessions/${S.sid}/members`, { method: "PUT", body: { members: S.members.map(x => x.name).filter(n => set.has(n)) } });
@@ -334,7 +387,7 @@ function renderLeft() {
   }
 }
 async function renderFiles() {
-  if (!S.session) { $("files").innerHTML = '<div class="none">打开群聊后显示该项目的资料。</div>'; return; }
+  if (!S.session) { $("files").innerHTML = `<div class="none">${t("noFiles")}</div>`; return; }
   const files = await api(`/api/projects/${S.session.project}/files`);
   $("files").innerHTML = "";
   for (const f of files) {
@@ -348,7 +401,7 @@ async function renderFiles() {
 function onStream(o) {
   if (o.kind === "status") { S.status = o; renderSide(); }
   else if (o.kind === "turn_start") {
-    const n = bubble(o.member, "model streaming", ["正在输入"], ""); S.turns[o.turn_id] = n; append(n);
+    const n = bubble(o.member, "model streaming", [t("typing")], ""); S.turns[o.turn_id] = n; append(n);
   } else if (o.kind === "delta") {
     const n = S.turns[o.turn_id]; if (n) { const stick = atBottom(); n.querySelector(".body").textContent += o.text; if (stick) $("log").scrollTop = $("log").scrollHeight; }
   } else if (o.kind === "turn_end") { S.turns[o.turn_id]?.remove(); delete S.turns[o.turn_id]; }
@@ -381,17 +434,17 @@ async function send() {
   try {
     await api(`/api/sessions/${S.sid}/message`, { body: { content, mode: S.mode, max_turns: Number($("maxturns").value) || null } });
     $("input").value = ""; $("input").style.height = "";
-  } catch (e) { $("hint").textContent = "发送失败：" + e.message; }
+  } catch (e) { $("hint").textContent = t("sendFailed") + e.message; }
 }
 async function decide(id, approve) {
   try { await api(`/api/sessions/${S.sid}/proposals/${id}`, { body: { approve } }); }
-  catch (e) { $("hint").textContent = "操作失败：" + e.message; }
+  catch (e) { $("hint").textContent = t("actionFailed") + e.message; }
 }
 
 $("modes").onclick = e => {
   const m = e.target.dataset?.mode; if (!m) return; S.mode = m;
   for (const b of $("modes").querySelectorAll("button")) b.classList.toggle("on", b.dataset.mode === m);
-  $("hint").textContent = HINTS[m];
+  $("hint").textContent = t(m + "Hint");
 };
 $("send").onclick = send;
 $("input").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
@@ -408,18 +461,18 @@ $("newform").onsubmit = async e => {
   try {
     const s = await api("/api/sessions", { body: { title: $("newtitle").value, project: $("newproject").value } });
     $("newtitle").value = ""; await boot(); openSession(s.id);
-  } catch (err) { $("hint").textContent = "新建失败：" + err.message; }
+  } catch (err) { $("hint").textContent = t("createFailed") + err.message; }
 };
 async function boot() {
   const st = await api("/api/state");
   S.members = st.members; S.sessions = st.sessions;
-  $("viewer-id").textContent = st.viewer === "local" ? "本机访问" : "远程访问：" + st.viewer;
+  LANG = LANG || st.language; applyLang();
+  $("viewer-id").textContent = st.viewer === "local" ? t("local") : t("remote") + st.viewer;
   $("projects").innerHTML = st.projects.map(p => `<option value="${esc(p)}">`).join("");
   if (!$("maxturns").value) $("maxturns").value = st.defaults.max_turns;
   if (!$("newproject").value && st.projects[0]) $("newproject").value = st.projects[0];
   renderLeft(); renderSide(); renderFiles();
 }
-$("hint").textContent = HINTS.chat;
 boot();
 </script>
 </body>

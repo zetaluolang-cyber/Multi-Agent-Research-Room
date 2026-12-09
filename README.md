@@ -28,6 +28,18 @@ python -m room --config room.demo.toml --data data-demo
 
 密钥不写进配置文件，不进日志，也不进群聊记录。
 
+## 界面语言 / 日本語
+
+`room.toml` 的 `[room]` 里写 `language = "ja"`，界面、调度器的状态消息、纪要小节标题都会变成日语，成员也会被要求用日语回答（默认 `"zh"`）。只想临时切换界面，在地址后加 `?lang=ja` 或 `?lang=zh`。
+
+日本語デモ（台本どおりに進む模擬メンバー、費用ゼロ）：
+
+```bash
+python -m room --config room.demo.ja.toml --data data-demo-ja
+```
+
+「独立レビュー」を選んで何か送信すると、ブラインドレビュー → 相互討論 → 議事録の流れを確認できます。スクリーンショットは `docs/ja/` にあります。
+
 ## 远程访问（Tailscale）
 
 在跑着群聊服务的电脑上，用 Tailscale 把本机端口转发到你的 tailnet，手机和其他电脑就能打开同一个群聊。

@@ -207,7 +207,8 @@ def call_mock(cfg: dict, system: str, user: str, on_delta: Delta) -> Result:
     """Offline stand-in for testing the pipeline without spending money.
 
     Options: mention (member to @), done_after (own turns before [DONE]),
-    always (fixed reply), fail (raise), delay (seconds per chunk).
+    always (fixed reply), script (list of replies, one per own turn),
+    minutes (fixed minutes text), fail (raise), delay (seconds per chunk).
     """
     if cfg.get("fail"):
         raise ReviewError("mock 故障")
@@ -216,8 +217,10 @@ def call_mock(cfg: dict, system: str, user: str, on_delta: Delta) -> Result:
     if cfg.get("always") is not None:
         text = cfg["always"]
     elif "<instruction>" in user and "纪要" in user.split("<instruction>")[-1]:
-        text = ("## 已达成共识\n- (mock) 无\n## 尚存在分歧\n- (mock) 无\n## 已核实事实\n- 无\n"
-                "## 待核实事实\n- 无\n## 需要人类决定的事项\n- (mock) 恢复概率参数\n## 下一步行动\n- 无")
+        text = cfg.get("minutes") or ("## 已达成共识\n- (mock) 无\n## 尚存在分歧\n- (mock) 无\n## 已核实事实\n- 无\n"
+                "## 待核实事实\n- 无\n## 需要人类决定的事项\n- (mock) 无\n## 下一步行动\n- 无")
+    elif turns < len(cfg.get("script", [])):
+        text = cfg["script"][turns]
     else:
         text = f"[mock:{name}] 第 {turns + 1} 次发言，读到 {len(user)} 字符的上下文。"
         if cfg.get("mention"):

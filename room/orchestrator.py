@@ -40,18 +40,55 @@ SYSTEM_PROMPT = """你是 {display}（成员 id：{name}），正在 S.H.E.N.R.E
 ```proposal file=OPEN_QUESTIONS.md
 要追加的内容
 ```
-- 简洁。先说结论。用中文。"""
+- 简洁。先说结论。{reply_in}"""
 
 MINUTES_INSTRUCTION = """请为以上讨论写一份纪要。只归纳，不添加新观点，不替任何人推断立场。
-严格使用以下六个小节，某一节没有内容就写"无"：
-## 已达成共识
-## 尚存在分歧
+严格使用以下六个小节，某一节没有内容就写"{none}"：
+## {h[0]}
+## {h[1]}
 （写清各方立场。不要把分歧写成共识。）
-## 已核实事实
+## {h[2]}
 （只列有人明确说自己核实过的。）
-## 待核实事实
-## 需要人类决定的事项
-## 下一步行动"""
+## {h[3]}
+## {h[4]}
+## {h[5]}"""
+
+# Prompts to the models stay in Chinese; `language` sets what members reply in,
+# the minutes headings, and the status lines the orchestrator posts to the chat.
+LANGS = {
+    "zh": {"reply_in": "用中文。", "none": "无",
+           "headings": ["已达成共识", "尚存在分歧", "已核实事实", "待核实事实", "需要人类决定的事项", "下一步行动"]},
+    "ja": {"reply_in": "用日语回答。", "none": "なし",
+           "headings": ["合意済みの事項", "意見が分かれている点", "確認済みの事実", "未確認の事実", "人間の判断が必要な事項", "次のアクション"]},
+}
+JA = {
+    "达到发言上限（{n} 次）": "発言数の上限（{n} 回）に達しました",
+    "达到 Token 上限（{n}）": "トークン上限（{n}）に達しました",
+    "{who} 超时": "{who} がタイムアウトしました",
+    "{who} 调用失败：{e}": "{who} の呼び出しに失敗しました：{e}",
+    "{who} 的回复与它上一条几乎相同，已丢弃": "{who} の返信は直前の発言とほぼ同じため破棄しました",
+    "{who} 的修改提议无效：{e}": "{who} の修正提案は無効です：{e}",
+    "检测到 {a} 与 {b} 连续互相点名，改由 {c} 发言": "{a} と {b} が互いを指名し続けたため、{c} に発言を回します",
+    "所有成员都表示没有更多补充": "全メンバーが補足なしと回答",
+    "没有可用的成员": "発言できるメンバーがいません",
+    "独立审查 · 第一阶段：盲审（成员之间互相不可见）": "独立レビュー · 第1段階：ブラインドレビュー（互いの意見は見えません）",
+    "盲审意见不足两份，跳过交叉讨论": "ブラインドレビューが2件未満のため、相互討論を省略します",
+    "独立审查 · 第二阶段：公开全部盲审意见，交叉讨论": "独立レビュー · 第2段階：全レビューを公開し、相互討論",
+    "独立审查完成": "独立レビュー完了",
+    "讨论结束（{reason}）。没有可用成员生成纪要。": "討論終了（{reason}）。議事録を作成できるメンバーがいません。",
+    "讨论结束（{reason}）。纪要已存入 {path}，尚未经 PI 批准。": "討論終了（{reason}）。議事録を {path} に保存しました（PI 未承認）。",
+    "讨论结束（{reason}）。纪要生成失败。": "討論終了（{reason}）。議事録の作成に失敗しました。",
+    "调度器内部错误：{e}": "オーケストレーター内部エラー：{e}",
+    "PI 暂停了讨论（当前发言结束后生效）": "PI が討論を一時停止しました（現在の発言の終了後に有効）",
+    "PI 恢复了讨论": "PI が討論を再開しました",
+    "PI 强制停止了讨论": "PI が討論を強制停止しました",
+    "PI 批准了 {who} 对 {file} 的修改": "PI が {who} による {file} への修正を承認しました",
+    "PI 否决了 {who} 对 {file} 的修改": "PI が {who} による {file} への修正を却下しました",
+}
+
+
+def tr(lang: str, text: str, **kw) -> str:
+    return (JA.get(text, text) if lang == "ja" else text).format(**kw)
 
 
 def load_config(path: Path) -> dict:
@@ -76,6 +113,9 @@ def load_config(path: Path) -> dict:
     room.setdefault("max_turns", 12)
     room.setdefault("max_tokens", 200_000)
     room.setdefault("summarizer", members[0]["name"])
+    room.setdefault("language", "zh")
+    if room["language"] not in LANGS:
+        raise SystemExit(f"{path}: [room] language 只能是 {' / '.join(LANGS)}")
     room.setdefault("context_files", ["PROTOCOL.md", "DECISIONS.md", "OPEN_QUESTIONS.md"])
     return cfg
 
@@ -90,12 +130,13 @@ class Job:
     turns: int = 0
     tokens: int = 0
     failures: dict = field(default_factory=dict)
+    lang: str = "zh"
 
     def budget_left(self) -> str | None:
         if self.turns >= self.max_turns:
-            return f"达到发言上限（{self.max_turns} 次）"
+            return tr(self.lang, "达到发言上限（{n} 次）", n=self.max_turns)
         if self.tokens >= self.max_tokens:
-            return f"达到 Token 上限（{self.max_tokens}）"
+            return tr(self.lang, "达到 Token 上限（{n}）", n=self.max_tokens)
         return None
 
 
@@ -190,6 +231,13 @@ class Runner:
     def system(self, event_type: str, content: str, **meta) -> dict:
         return self.emit("system", "system", event_type, content, meta=meta)
 
+    @property
+    def lang(self) -> str:
+        return self.room.cfg["room"]["language"]
+
+    def t(self, text: str, **kw) -> str:
+        return tr(self.lang, text, **kw)
+
     def active(self, job: Job | None = None) -> list[dict]:
         out = [self.room.members[n] for n in self.session["members"] if n in self.room.members]
         if job:
@@ -199,7 +247,8 @@ class Runner:
     # prompts --------------------------------------------------------------
     def system_prompt(self, m: dict) -> str:
         roster = "、".join(f"{x['display']}(@{x['name']})" for x in self.active()) + "、PI(人类)"
-        return SYSTEM_PROMPT.format(display=m["display"], name=m["name"], roster=roster)
+        return SYSTEM_PROMPT.format(display=m["display"], name=m["name"], roster=roster,
+                                    reply_in=LANGS[self.lang]["reply_in"])
 
     def context(self, m: dict, instruction: str, only: list[dict] | None = None) -> str:
         """Everything a member sees for one turn. `only` restricts the transcript (blind review)."""
@@ -246,14 +295,14 @@ class Runner:
             self.publish({"kind": "turn_end", "turn_id": turn_id})
             if not self.stopping.is_set():
                 job.failures[m["name"]] = job.failures.get(m["name"], 0) + 1
-                self.system("member_failed", f"{m['display']} 超时", member=m["name"])
+                self.system("member_failed", self.t("{who} 超时", who=m["display"]), member=m["name"])
             return None
         try:
             result = work.result()
         except ReviewError as e:
             self.publish({"kind": "turn_end", "turn_id": turn_id})
             job.failures[m["name"]] = job.failures.get(m["name"], 0) + 1
-            self.system("member_failed", f"{m['display']} 调用失败：{e}", member=m["name"])
+            self.system("member_failed", self.t("{who} 调用失败：{e}", who=m["display"], e=e), member=m["name"])
             return None
 
         text = result.text.strip()
@@ -273,7 +322,7 @@ class Runner:
                     if e["sender"] == m["name"] and e["event_type"] in VISIBLE]
         if previous and difflib.SequenceMatcher(None, previous[-1], text).ratio() > 0.92:
             meta["passed"] = True
-            self.system("duplicate_dropped", f"{m['display']} 的回复与它上一条几乎相同，已丢弃", member=m["name"])
+            self.system("duplicate_dropped", self.t("{who} 的回复与它上一条几乎相同，已丢弃", who=m["display"]), member=m["name"])
             return self.emit(m["name"], "model", "pass", "", meta=meta)
 
         ev = self.emit(m["name"], "model", event_type, text,
@@ -283,7 +332,7 @@ class Runner:
             try:
                 self.room.workspace.resolve(self.session["project"], rel)
             except WorkspaceError as e:
-                self.system("revision_rejected", f"{m['display']} 的修改提议无效：{e}", member=m["name"])
+                self.system("revision_rejected", self.t("{who} 的修改提议无效：{e}", who=m["display"], e=e), member=m["name"])
                 continue
             self.emit(m["name"], "model", "revision_proposed", body.strip(), reply_to=ev["event_id"],
                       meta={"file": rel, "status": "pending"})
@@ -307,7 +356,7 @@ class Runner:
         if choice and len(recent) == 4 and recent[0] == recent[2] == choice and recent[1] == recent[3]:
             others = [n for n in rotation if n in active and n not in recent]
             if others:  # two members are bouncing off each other; let someone else in
-                self.system("loop_guard", f"检测到 {recent[0]} 与 {recent[1]} 连续互相点名，改由 {others[0]} 发言")
+                self.system("loop_guard", self.t("检测到 {a} 与 {b} 连续互相点名，改由 {c} 发言", a=recent[0], b=recent[1], c=others[0]))
                 choice = others[0]
         if not choice:
             last_name = recent[-1] if recent else None
@@ -340,7 +389,7 @@ class Runner:
         rotation = [m["name"] for m in self.active()]
         settled: set[str] = set()
         last: dict | None = None
-        reason = "所有成员都表示没有更多补充"
+        reason = self.t("所有成员都表示没有更多补充")
         while not self.stopping.is_set():
             if why := job.budget_left():
                 self.system("budget_exceeded", why)
@@ -348,7 +397,7 @@ class Runner:
                 break
             m = self.next_speaker(job, last, rotation)
             if not m:
-                reason = "没有可用的成员"
+                reason = self.t("没有可用的成员")
                 break
             ev = await self.speak(m, job, "这是自主讨论：回应其他成员的观点，可以反驳或要求证据。")
             if ev is None:
@@ -366,7 +415,7 @@ class Runner:
     async def run_review(self, job: Job) -> None:
         """Phase 1: blind, parallel, nobody sees anyone else. Phase 2: everyone sees all reviews."""
         members = self.active(job)
-        self.system("phase", "独立审查 · 第一阶段：盲审（成员之间互相不可见）")
+        self.system("phase", self.t("独立审查 · 第一阶段：盲审（成员之间互相不可见）"))
         await asyncio.gather(*(self.speak(
             m, job, "这是盲审：独立评审 PI 给出的材料，其他成员同时在写，你看不到他们的意见。"
             "按严重程度列出问题，标注未核实的内容。", event_type="review_submitted",
@@ -376,9 +425,9 @@ class Runner:
         reviews = [e for e in self.room.store.events(self.sid)
                    if e["event_type"] == "review_submitted" and e["reply_to"] == job.trigger["event_id"]]
         if len(reviews) < 2:
-            self.system("phase", "盲审意见不足两份，跳过交叉讨论")
+            self.system("phase", self.t("盲审意见不足两份，跳过交叉讨论"))
         else:
-            self.system("phase", "独立审查 · 第二阶段：公开全部盲审意见，交叉讨论")
+            self.system("phase", self.t("独立审查 · 第二阶段：公开全部盲审意见，交叉讨论"))
             for m in self.active(job):
                 if self.stopping.is_set():
                     return
@@ -388,21 +437,22 @@ class Runner:
                 await self.speak(m, job, "所有盲审意见已公开。只写你要修正的观点、你仍坚持的分歧"
                                  "（附如何检验谁对）、以及别人遗漏的问题。不要复述共识。", phase="cross")
         if not self.stopping.is_set():
-            await self.minutes(job, "独立审查完成")
+            await self.minutes(job, self.t("独立审查完成"))
 
     async def minutes(self, job: Job, reason: str) -> None:
         name = self.room.cfg["room"]["summarizer"]
         active = {m["name"]: m for m in self.active(job)}
         m = active.get(name) or next(iter(active.values()), None)
         if not m:
-            self.system("discussion_completed", f"讨论结束（{reason}）。没有可用成员生成纪要。")
+            self.system("discussion_completed", self.t("讨论结束（{reason}）。没有可用成员生成纪要。", reason=reason))
             return
-        ev = await self.speak(m, job, MINUTES_INSTRUCTION, event_type="minutes", phase="minutes")
+        L = LANGS[self.lang]
+        ev = await self.speak(m, job, MINUTES_INSTRUCTION.format(h=L["headings"], none=L["none"]), event_type="minutes", phase="minutes")
         if ev and ev["event_type"] == "minutes":
             path = self.room.workspace.write_minutes(self.session, m["display"], ev["content"])
-            self.system("discussion_completed", f"讨论结束（{reason}）。纪要已存入 {path}，尚未经 PI 批准。", file=path)
+            self.system("discussion_completed", self.t("讨论结束（{reason}）。纪要已存入 {path}，尚未经 PI 批准。", reason=reason, path=path), file=path)
         elif not self.stopping.is_set():
-            self.system("discussion_completed", f"讨论结束（{reason}）。纪要生成失败。")
+            self.system("discussion_completed", self.t("讨论结束（{reason}）。纪要生成失败。", reason=reason))
 
     # entry points ---------------------------------------------------------
     def post(self, content: str, mode: str, max_turns: int | None = None,
@@ -414,7 +464,7 @@ class Runner:
             self.priority.extend(n for n in mentions if n not in self.priority)
             return ev
         room = self.room.cfg["room"]
-        self.job = Job(mode, ev, max_turns or room["max_turns"], max_tokens or room["max_tokens"])
+        self.job = Job(mode, ev, max_turns or room["max_turns"], max_tokens or room["max_tokens"], lang=room["language"])
         self.stopping.clear()
         self.resume.set()
         self.priority.clear()
@@ -426,7 +476,7 @@ class Runner:
         try:
             await coro
         except Exception as e:  # never leave the session stuck in "running"
-            self.system("error", f"调度器内部错误：{type(e).__name__}: {e}")
+            self.system("error", self.t("调度器内部错误：{e}", e=f"{type(e).__name__}: {e}"))
         finally:
             self.task = None
             self.publish(self.status())
@@ -436,14 +486,14 @@ class Runner:
             return
         if action == "pause":
             self.resume.clear()
-            self.system("discussion_paused", "PI 暂停了讨论（当前发言结束后生效）")
+            self.system("discussion_paused", self.t("PI 暂停了讨论（当前发言结束后生效）"))
         elif action == "resume":
             self.resume.set()
-            self.system("discussion_resumed", "PI 恢复了讨论")
+            self.system("discussion_resumed", self.t("PI 恢复了讨论"))
         elif action == "stop":
             self.stopping.set()
             self.resume.set()
-            self.system("discussion_stopped", "PI 强制停止了讨论")
+            self.system("discussion_stopped", self.t("PI 强制停止了讨论"))
         self.publish(self.status())
 
     def decide(self, event_id: str, approve: bool) -> dict:
@@ -456,9 +506,9 @@ class Runner:
         if approve:
             path = self.room.workspace.append_approved(
                 self.session["project"], ev["metadata"]["file"], ev["content"], ev["sender"], event_id)
-            self.system("decision_approved", f"PI 批准了 {ev['sender']} 对 {ev['metadata']['file']} 的修改", file=path)
+            self.system("decision_approved", self.t("PI 批准了 {who} 对 {file} 的修改", who=ev["sender"], file=ev["metadata"]["file"]), file=path)
         else:
-            self.system("decision_rejected", f"PI 否决了 {ev['sender']} 对 {ev['metadata']['file']} 的修改")
+            self.system("decision_rejected", self.t("PI 否决了 {who} 对 {file} 的修改", who=ev["sender"], file=ev["metadata"]["file"]))
         ev = self.room.store.patch_meta(event_id, status="approved" if approve else "rejected")
         self.publish({"kind": "event_update", "event": ev})
         return ev
