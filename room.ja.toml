@@ -1,0 +1,28 @@
+# 日本語・実モデル構成：Claude と ChatGPT の2名（各社のコマンドラインツール経由、サブスクリプション利用）。
+# 事前に claude と codex でログインしておくこと。
+# python -m room --config room.ja.toml --data data-ja
+
+[room]
+language = "ja"
+summarizer = "claude"
+max_turns = 8
+max_tokens = 200000
+context_files = ["PROTOCOL.md", "DECISIONS.md", "OPEN_QUESTIONS.md"]
+
+[[member]]
+name = "claude"
+display = "Claude"
+kind = "cli"
+command = "claude -p"
+color = "#d97757"
+
+[[member]]
+name = "chatgpt"
+display = "ChatGPT"
+aliases = ["GPT"]
+kind = "cli"
+command = "codex exec --skip-git-repo-check -"
+color = "#10a37f"
+
+[remote]
+allowed_users = []
