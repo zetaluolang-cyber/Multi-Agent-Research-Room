@@ -29,7 +29,11 @@ name = "gemini"
 display = "哈基米"
 aliases = ["Gemini"]
 kind = "cli"
-command = "gemini -p ''"
+# Gemini CLI 自 2026-06 起不再支持个人账号，改用 Antigravity 的命令行 agy。
+# agy 把提示词当作 -p 的参数（不是标准输入），所以要写 prompt = "arg"，且 -p 必须在最后。
+# 需要 agy 1.1.1 或更新版本；先在终端运行一次 agy 完成登录。
+command = "agy -p"
+prompt = "arg"
 color = "#4285f4"
 
 # ---- API 路线示例：把上面同名成员注释掉再启用 ----

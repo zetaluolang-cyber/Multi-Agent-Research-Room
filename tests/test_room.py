@@ -192,3 +192,14 @@ def test_pause_holds_the_next_turn_until_resume(tmp_path):
 
     held, state, total = asyncio.run(go())
     assert state == "paused" and held <= 1 and total == 4
+
+
+def test_cli_member_can_take_the_prompt_as_an_argument():
+    import shlex, sys
+    from collab.providers import ReviewError, call
+    echo = shlex.quote(sys.executable) + " -c \"import sys; print(sys.argv[1][-4:], sys.stdin.read() == '')\""
+    r = call({"name": "x", "kind": "cli", "command": echo, "prompt": "arg"}, "系统", "你好 & echo")
+    assert r.text.strip() == "echo True"
+    silent = shlex.quote(sys.executable) + " -c pass"
+    with pytest.raises(ReviewError, match="没有输出"):
+        call({"name": "x", "kind": "cli", "command": silent, "prompt": "arg"}, "s", "u")

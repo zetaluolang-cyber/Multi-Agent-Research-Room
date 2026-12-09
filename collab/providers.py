@@ -19,6 +19,7 @@ import tempfile
 import threading
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable
 
 Delta = Callable[[str], None]
@@ -153,7 +154,9 @@ def call_gemini(cfg: dict, system: str, user: str, on_delta: Delta) -> Result:
 
 def call_cli(cfg: dict, system: str, user: str, on_delta: Delta) -> Result:
     """Shell out to a vendor's CLI agent, which signs in with a subscription
-    instead of an API key. The whole prompt goes in on stdin.
+    instead of an API key. The whole prompt goes in on stdin, or, with
+    cfg["prompt"] = "arg", as the last argument with stdin closed (for CLIs
+    such as Antigravity's `agy -p` that take the prompt as a flag value).
 
     The prompt contains other models' messages, and CLI agents can use tools,
     so the process runs in an empty directory unless cfg["cwd"] says otherwise.
@@ -162,8 +165,18 @@ def call_cli(cfg: dict, system: str, user: str, on_delta: Delta) -> Result:
     # On Windows, npm-installed CLIs are .cmd shims that Popen only finds by full path.
     argv[0] = shutil.which(argv[0]) or argv[0]
     cwd = cfg.get("cwd") or tempfile.mkdtemp(prefix="room-cli-")
+    prompt = f"{system}\n\n{user}"
+    as_arg = cfg.get("prompt") == "arg"
+    if as_arg:
+        # A .cmd/.bat shim runs through cmd.exe, which would interpret & | % in
+        # the prompt, and the prompt carries other models' text.
+        if argv[0].lower().endswith((".cmd", ".bat")):
+            raise ReviewError(f"{argv[0]} 是批处理脚本，不能把提示词作为参数传入；请在 command 里写 .exe 的完整路径")
+        if os.name == "nt" and len(prompt) > 30000:
+            raise ReviewError(f"提示词 {len(prompt)} 字符，超过 Windows 命令行长度上限；请减少 context_files 或新开群聊")
+        argv.append(prompt)
     try:
-        p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL if as_arg else subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, text=True, cwd=cwd,
                              encoding="utf-8", errors="replace")  # not the Windows code page
     except FileNotFoundError as e:
@@ -184,11 +197,12 @@ def call_cli(cfg: dict, system: str, user: str, on_delta: Delta) -> Result:
     threading.Thread(target=watchdog, daemon=True).start()
     err: list[str] = []
     threading.Thread(target=lambda: err.append(p.stderr.read()), daemon=True).start()
-    try:
-        p.stdin.write(f"{system}\n\n{user}")
-        p.stdin.close()
-    except BrokenPipeError:
-        pass
+    if not as_arg:
+        try:
+            p.stdin.write(prompt)
+            p.stdin.close()
+        except BrokenPipeError:
+            pass
     parts: list[str] = []
     for line in p.stdout:
         parts.append(line)
@@ -200,7 +214,9 @@ def call_cli(cfg: dict, system: str, user: str, on_delta: Delta) -> Result:
         raise ReviewError("已取消")
     if p.returncode != 0:
         raise ReviewError(f"{argv[0]} 退出码 {p.returncode}: {''.join(err).strip()[-500:]}")
-    return Result("".join(parts), cfg.get("model") or argv[0])
+    if not "".join(parts).strip():
+        raise ReviewError(f"{argv[0]} 没有输出任何内容（可能是额度用尽或未登录）: {''.join(err).strip()[-500:]}")
+    return Result("".join(parts), cfg.get("model") or Path(argv[0]).stem)
 
 
 def call_mock(cfg: dict, system: str, user: str, on_delta: Delta) -> Result:
